@@ -9,13 +9,14 @@ import {
   Compass,
   Copy,
   Download,
-  FileText,
+  ExternalLink,
   Hash,
   History,
   MinusCircle,
   Play,
   ShieldAlert,
   UserCheck,
+  Video,
   X,
 } from 'lucide-react';
 import {
@@ -38,9 +39,9 @@ import {
   VerdictBadge,
 } from './SemanticBadges';
 import { getVerdict, verdictSentence } from '../utils/verdict';
-import { TrendThumbnail } from './TrendThumbnail';
+import { getTrendBreakoutVideos } from '../data/breakoutVideos';
 import { exportTrendPdf } from '../utils/exportPdf';
-import { translateWatchlist, UI_COPY, tr, translateAge, translateDate } from '../i18n';
+import { translateWatchlist, UI_COPY, tr, translateAge } from '../i18n';
 
 interface GreenlightDrawerProps {
   trend: MicroTrend | null;
@@ -107,7 +108,8 @@ export const GreenlightDrawer: React.FC<GreenlightDrawerProps> = ({
 }) => {
   const [copiedLink, setCopiedLink] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
-  const [previewExpanded, setPreviewExpanded] = useState(false);
+  const [activeVideoIndex, setActiveVideoIndex] = useState(0);
+  const [isPlayingVideo, setIsPlayingVideo] = useState(false);
 
   const [voterName, setVoterName] = useState('Claire Rochefort');
   const [voterPole, setVoterPole] = useState('Acquisitions · Group');
@@ -121,7 +123,8 @@ export const GreenlightDrawer: React.FC<GreenlightDrawerProps> = ({
   const c = UI_COPY[lang];
 
   useEffect(() => {
-    setPreviewExpanded(false);
+    setActiveVideoIndex(0);
+    setIsPlayingVideo(false);
     setVoteError(null);
     setJustVoted(false);
   }, [trend?.id]);
@@ -277,7 +280,7 @@ export const GreenlightDrawer: React.FC<GreenlightDrawerProps> = ({
         className="relative z-10 w-full max-w-[630px] h-full sm:rounded-l-[22px] bg-surface shadow-drawer border-l border-line flex flex-col overflow-hidden animate-drawer-in"
       >
         {/* Header */}
-        <div className="px-4 sm:px-6 py-4 sm:py-5 bg-surface border-b border-line shrink-0 space-y-3.5">
+        <div className="relative z-20 px-4 sm:px-6 py-4 sm:py-5 bg-surface border-b border-line shrink-0 space-y-3.5">
           <div className="flex flex-wrap-reverse items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               {rankNumber !== undefined && (
@@ -591,136 +594,272 @@ export const GreenlightDrawer: React.FC<GreenlightDrawerProps> = ({
             </div>
           </section>
 
-          {/* 16:9 Viral Video Card */}
-          <section className="pt-6 border-t border-line space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-[13px] font-semibold text-ink">
-                {trend.isPastTrend ? c.pastVideoTitle : c.viralVideoTitle}
-              </h3>
-              <span className="font-mono text-[11px] text-ink-2">
-                {translateAge(trend.viralVideo.uploadedAgo, lang)} · {translateDate(trend.viralVideo.uploadDate, lang)}
-              </span>
-            </div>
+          {/* Multi-Video Breakout Player (All Videos Watchable Directly Inside the Sheet) */}
+          {(() => {
+            const breakoutVideos = getTrendBreakoutVideos(trend);
+            const safeIdx = Math.min(activeVideoIndex, Math.max(0, breakoutVideos.length - 1));
+            const activeVideo = breakoutVideos[safeIdx] ?? breakoutVideos[0];
+            const isFr = lang === 'fr';
+            const canEmbed = Boolean(activeVideo?.youtubeId);
 
-            <div className="rounded-[16px] border border-line overflow-hidden bg-surface">
-              <div
-                onClick={() => setPreviewExpanded((p) => !p)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setPreviewExpanded((p) => !p);
-                  }
-                }}
-                className="relative aspect-video w-full overflow-hidden cursor-pointer group select-none bg-[#1D1D1F]"
-              >
-                <div className="absolute inset-0">
-                  <TrendThumbnail trend={trend} variant="hero" />
-                </div>
-                <div className="absolute inset-0 bg-gradient-to-t from-[#191815]/92 via-[#191815]/35 to-[#191815]/25" />
-
-                <div className="absolute top-3.5 left-4 right-4 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#191815]/85 text-[#FFFFFF] font-mono text-[11px] font-medium border border-[#FFFFFF]/15">
-                      {trend.viralVideo.platform}
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#FFFFFF]/90 text-[#1D1D1F] font-mono text-[11px] font-semibold">
-                      {trend.viralVideo.thumbnailTheme.aspectLabel}
-                    </span>
-                  </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#191815]/85 text-[#FFFFFF] font-mono text-[11px] border border-[#FFFFFF]/15">
-                    {trend.viralVideo.duration}
-                  </span>
-                </div>
-
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-12 h-12 rounded-full bg-[#FFFFFF] text-[#1D1D1F] flex items-center justify-center shadow-elevated transition-transform duration-150 group-hover:scale-105">
-                    <Play className="w-4 h-4 translate-x-[1px] fill-current" strokeWidth={1.5} />
-                  </div>
-                </div>
-
-                <div className="absolute bottom-0 inset-x-0 p-4 flex items-end justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="font-mono text-[11px] tracking-[0.06em] text-[#EAE4D9]">
-                      {trend.viralVideo.thumbnailTheme.frameCode} ·{' '}
-                      {trend.viralVideo.thumbnailTheme.captionOverlay}
-                    </div>
-                    <div className="text-[15px] font-semibold text-[#FFFFFF] leading-[1.3] mt-1 line-clamp-2">
-                      {trend.viralVideo.title}
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="font-mono text-[14px] font-semibold text-[#FFFFFF]">
-                      {trend.viralVideo.viewsFormatted} {c.viewsUnit}
-                    </div>
-                    <div className="font-mono text-[11px] text-[#EAE4D9]">
-                      {trend.viralVideo.engagementRate} {c.engUnit}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {previewExpanded && (
-                <div className="p-3.5 bg-soft border-b border-line space-y-2 text-[12px]">
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium text-ink flex items-center gap-1.5">
-                      <FileText className="w-3.5 h-3.5 text-ink-2" />
-                      <span>{c.retentionLabel}</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewExpanded(false)}
-                      className="text-[11px] text-ink-2 hover:text-ink"
-                    >
-                      {c.closeBtn}
-                    </button>
-                  </div>
-                  <div className="p-2.5 rounded-[10px] bg-surface border border-line space-y-1.5">
-                    <div className="flex items-center justify-between font-mono text-[11px] text-ink-2">
-                      <span>00:00 HOOK</span>
-                      <span className="text-accent font-semibold">
-                        {tr('PEAK REPLAY', lang)}
-                      </span>
-                      <span>{trend.viralVideo.duration}</span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-line overflow-hidden flex">
-                      <div className="w-[32%] bg-ink" />
-                      <div className="w-[42%] bg-pop" />
-                      <div className="w-[26%] bg-ink-3" />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="p-4 space-y-3">
+            return (
+              <section className="pt-6 border-t border-line space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <a
-                    href={trend.viralVideo.creator.profileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-[12.5px] text-ink hover:underline"
-                  >
-                    <UserCheck className="w-3.5 h-3.5 text-accent" />
-                    <span className="font-mono font-semibold">
-                      {trend.viralVideo.creator.handle}
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-[13.5px] font-bold text-ink flex items-center gap-1.5">
+                      <Video className="w-4 h-4 text-pop" />
+                      <span>
+                        {trend.isPastTrend
+                          ? isFr
+                            ? `Vidéos clés de l’ère (${breakoutVideos.length})`
+                            : `Key era videos (${breakoutVideos.length})`
+                          : isFr
+                          ? `Vidéos qui percent (${breakoutVideos.length})`
+                          : `Breakout videos (${breakoutVideos.length})`}
+                      </span>
+                    </h3>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-accent-soft text-accent border border-accent-line">
+                      <Play className="w-2.5 h-2.5 fill-current" />
+                      <span>{isFr ? 'Visionnable ici' : 'Watch in sheet'}</span>
                     </span>
-                    <span className="text-ink-2">
-                      · {trend.viralVideo.creator.followers}
-                    </span>
-                  </a>
+                  </div>
 
-                  <a
-                    href={trend.viralVideo.externalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-pop hover:bg-pop-hover text-on-pop transition-colors"
-                  >
-                    <span>{c.watchVideo}</span>
-                  </a>
+                  {breakoutVideos.length > 1 && (
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveVideoIndex((i) =>
+                            i <= 0 ? breakoutVideos.length - 1 : i - 1
+                          );
+                          setIsPlayingVideo(true);
+                        }}
+                        aria-label={isFr ? 'Vidéo précédente' : 'Previous video'}
+                        className="w-7 h-7 rounded-full bg-soft hover:bg-canvas border border-line inline-flex items-center justify-center text-ink transition-colors cursor-pointer"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="font-mono text-[11px] font-semibold text-ink-2 px-1 tabular-nums">
+                        {safeIdx + 1}/{breakoutVideos.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveVideoIndex((i) =>
+                            i >= breakoutVideos.length - 1 ? 0 : i + 1
+                          );
+                          setIsPlayingVideo(true);
+                        }}
+                        aria-label={isFr ? 'Vidéo suivante' : 'Next video'}
+                        className="w-7 h-7 rounded-full bg-soft hover:bg-canvas border border-line inline-flex items-center justify-center text-ink transition-colors cursor-pointer"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                <div className="pt-3 border-t border-line space-y-2.5">
+                {/* Main Embedded 16:9 Video Stage */}
+                {activeVideo && (
+                  <div className="rounded-[16px] border-2 border-edge shadow-[3px_3px_0_var(--mw-shadow)] overflow-hidden bg-surface">
+                    <div className="relative aspect-video w-full overflow-hidden bg-[#141416]">
+                      {isPlayingVideo && canEmbed ? (
+                        <iframe
+                          key={activeVideo.youtubeId}
+                          src={`https://www.youtube-nocookie.com/embed/${activeVideo.youtubeId}?autoplay=1&rel=0&modestbranding=1`}
+                          title={activeVideo.title}
+                          referrerPolicy="strict-origin-when-cross-origin"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
+                          className="w-full h-full border-0"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (canEmbed) {
+                              setIsPlayingVideo(true);
+                            } else {
+                              window.open(activeVideo.externalUrl, '_blank', 'noopener,noreferrer');
+                            }
+                          }}
+                          className="relative w-full h-full text-left group cursor-pointer block focus:outline-none"
+                        >
+                          <img
+                            src={activeVideo.thumbnailUrl}
+                            alt={activeVideo.title}
+                            onError={(e) => {
+                              const img = e.currentTarget;
+                              if (img.src.endsWith('/maxresdefault.jpg')) {
+                                img.src = img.src.replace('/maxresdefault.jpg', '/hqdefault.jpg');
+                              }
+                            }}
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#141416]/90 via-[#141416]/25 to-[#141416]/30" />
+
+                          <div className="absolute top-3 left-3.5 right-3.5 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="px-2.5 py-0.5 rounded-full bg-pop text-on-pop border border-[#1D1D1F] font-mono text-[11px] font-bold shrink-0">
+                                #{String(safeIdx + 1).padStart(2, '0')} · {activeVideo.roleLabel[lang]}
+                              </span>
+                            </div>
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#141416]/85 text-[#FFFFFF] font-mono text-[11px] border border-[#FFFFFF]/15 shrink-0">
+                              {activeVideo.duration}
+                            </span>
+                          </div>
+
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <span className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#FFFFFF] text-[#1D1D1F] border-2 border-[#1D1D1F] shadow-[3px_3px_0_#1D1D1F] font-display text-[13px] font-extrabold transition-transform duration-150 group-hover:scale-105">
+                              <Play className="w-4 h-4 fill-pop text-pop" />
+                              <span>{isFr ? 'Lire dans la fiche' : 'Play in sheet'}</span>
+                            </span>
+                          </div>
+
+                          <div className="absolute bottom-0 inset-x-0 p-3.5 flex items-end justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="text-[14px] font-bold text-[#FFFFFF] leading-[1.3] line-clamp-2">
+                                {activeVideo.title}
+                              </div>
+                              <div className="text-[11.5px] text-[#EAE4D9] mt-0.5">
+                                {activeVideo.creatorName} ({activeVideo.creatorHandle})
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="font-mono text-[13px] font-bold text-[#FFFFFF]">
+                                {activeVideo.viewsFormatted} {c.viewsUnit}
+                              </div>
+                              <div className="font-mono text-[10.5px] text-[#EAE4D9]">
+                                {translateAge(activeVideo.uploadedAgo, lang)}
+                              </div>
+                            </div>
+                          </div>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Active Video Footer Controls */}
+                    <div className="px-4 py-3 bg-soft border-t border-line flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[12.5px] font-bold text-ink truncate">
+                          {activeVideo.title}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-ink-2 mt-0.5">
+                          <span className="inline-flex items-center gap-1 font-mono font-semibold text-accent">
+                            <UserCheck className="w-3 h-3" />
+                            <span>{activeVideo.creatorHandle}</span>
+                          </span>
+                          <span>· {activeVideo.viewsFormatted} {c.viewsUnit}</span>
+                          <span>· {activeVideo.duration}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isPlayingVideo && (
+                          <button
+                            type="button"
+                            onClick={() => setIsPlayingVideo(false)}
+                            className="px-2.5 py-1.5 rounded-full text-[11.5px] font-medium bg-surface hover:bg-canvas text-ink-2 border border-line transition-colors cursor-pointer"
+                          >
+                            {isFr ? 'Arrêter' : 'Stop'}
+                          </button>
+                        )}
+                        <a
+                          href={activeVideo.externalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11.5px] font-semibold bg-surface hover:bg-canvas text-ink border border-line transition-colors"
+                        >
+                          <span>YouTube</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Multi-Video Selector Grid (All Breakout Videos Directly Clickable & Watchable) */}
+                {breakoutVideos.length > 1 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {breakoutVideos.map((vid, idx) => {
+                      const isCurrent = idx === safeIdx;
+                      return (
+                        <button
+                          key={vid.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveVideoIndex(idx);
+                            setIsPlayingVideo(true);
+                          }}
+                          className={`group text-left p-2 rounded-[14px] border transition-all cursor-pointer flex items-center gap-2.5 ${
+                            isCurrent
+                              ? 'bg-accent-soft border-edge shadow-[2px_2px_0_var(--mw-shadow)]'
+                              : 'bg-surface hover:bg-soft border-line'
+                          }`}
+                        >
+                          <div className="relative w-[96px] h-[56px] rounded-[9px] overflow-hidden bg-[#141416] shrink-0 border border-line">
+                            <img
+                              src={vid.thumbnailUrl}
+                              alt={vid.title}
+                              loading="lazy"
+                              onError={(e) => {
+                                const img = e.currentTarget;
+                                if (img.src.endsWith('/maxresdefault.jpg')) {
+                                  img.src = img.src.replace('/maxresdefault.jpg', '/hqdefault.jpg');
+                                }
+                              }}
+                              className="w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-[#141416]/30 group-hover:bg-[#141416]/15 flex items-center justify-center transition-colors">
+                              <span
+                                className={`w-6 h-6 rounded-full flex items-center justify-center border border-[#1D1D1F] ${
+                                  isCurrent
+                                    ? 'bg-pop text-on-pop'
+                                    : 'bg-[#FFFFFF]/90 text-[#1D1D1F]'
+                                }`}
+                              >
+                                <Play className="w-3 h-3 translate-x-[0.5px] fill-current" />
+                              </span>
+                            </div>
+                            <span className="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-[#141416]/85 text-[#FFFFFF] font-mono text-[9.5px] leading-tight">
+                              {vid.duration}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className={`font-mono text-[9.5px] font-bold px-1.5 py-0.5 rounded-full whitespace-nowrap shrink-0 ${
+                                  isCurrent
+                                    ? 'bg-pop text-on-pop'
+                                    : 'bg-canvas text-ink-2'
+                                }`}
+                              >
+                                {isCurrent && isPlayingVideo
+                                  ? isFr
+                                    ? 'LECTURE'
+                                    : 'PLAYING'
+                                  : `0${idx + 1}`}
+                              </span>
+                              <span className="text-[10.5px] font-semibold text-accent truncate">
+                                {vid.roleLabel[lang]}
+                              </span>
+                            </div>
+                            <div className="text-[12px] font-semibold text-ink leading-[1.25] line-clamp-2">
+                              {vid.title}
+                            </div>
+                            <div className="text-[10.5px] text-ink-2 truncate">
+                              {vid.creatorName} · {vid.viewsFormatted}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Platform Icons, Audiences & Hashtags */}
+                <div className="pt-2 space-y-2.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {trend.platforms.map((p) => (
                       <PlatformMiniBadge key={p} platform={p} />
@@ -755,9 +894,9 @@ export const GreenlightDrawer: React.FC<GreenlightDrawerProps> = ({
                     )}
                   </div>
                 </div>
-              </div>
-            </div>
-          </section>
+              </section>
+            );
+          })()}
 
           {/* Editorial Recommendation Callout — lilac sticker */}
           <section className="pt-6 border-t border-line">

@@ -27,7 +27,7 @@ import { MobileNav } from './components/MobileNav';
 import { AuthSession, LoginScreen } from './components/LoginScreen';
 
 const STORAGE_KEYS = {
-  TRENDS: 'mediawan_radar_trends_v9',
+  TRENDS: 'mediawan_radar_trends_v10',
   FILTERS: 'mediawan_radar_filters_v8',
   SIDEBAR: 'mediawan_radar_sidebar_collapsed_v8',
   VIEW: 'mediawan_radar_active_view_v8',
@@ -82,9 +82,13 @@ function hydrateStoredTrends(stored: MicroTrend[]): MicroTrend[] {
       !item.viralVideo.externalUrl ||
       item.viralVideo.externalUrl.includes('/results?search_query=') ||
       item.viralVideo.externalUrl.includes('/@');
-    if (item.viralVideo.thumbnailUrl && !isLegacyUrl) return item;
+    const needsVideos =
+      (!item.breakoutVideos || item.breakoutVideos.length < 2) &&
+      Boolean(seed.breakoutVideos && seed.breakoutVideos.length > 0);
+    if (item.viralVideo.thumbnailUrl && !isLegacyUrl && !needsVideos) return item;
     return {
       ...item,
+      breakoutVideos: needsVideos ? seed.breakoutVideos : item.breakoutVideos,
       viralVideo: {
         ...item.viralVideo,
         thumbnailUrl: item.viralVideo.thumbnailUrl ?? seed.viralVideo.thumbnailUrl,

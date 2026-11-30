@@ -1,4 +1,5 @@
 import { MicroTrend } from '../types';
+import { BREAKOUT_VIDEOS_BY_TREND } from './breakoutVideos';
 
 const SEED_TRENDS: MicroTrend[] = [
   // =========================================================================
@@ -1695,8 +1696,11 @@ const WIKIPEDIA_TRACKED = new Set([
   'mw-past-06',
 ]);
 
-export const INITIAL_MICRO_TRENDS: MicroTrend[] = SEED_TRENDS.map((t) =>
-  WIKIPEDIA_TRACKED.has(t.id) && !t.platforms.includes('Wikipedia')
-    ? { ...t, platforms: [...t.platforms, 'Wikipedia'] }
-    : t
-);
+export const INITIAL_MICRO_TRENDS: MicroTrend[] = SEED_TRENDS.map((t) => {
+  const withWiki =
+    WIKIPEDIA_TRACKED.has(t.id) && !t.platforms.includes('Wikipedia')
+      ? { ...t, platforms: [...t.platforms, 'Wikipedia' as const] }
+      : t;
+  const breakoutVideos = BREAKOUT_VIDEOS_BY_TREND[t.id];
+  return breakoutVideos ? { ...withWiki, breakoutVideos } : withWiki;
+});

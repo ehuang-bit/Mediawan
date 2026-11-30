@@ -114,6 +114,21 @@ export interface PastEraMetadata {
   archetype: 'Viral Flash Wave' | 'Multi-Year Saga' | 'Slang & Creator Era';
 }
 
+export interface BreakoutVideo {
+  id: string;
+  youtubeId: string;
+  title: string;
+  platform: PlatformSource;
+  creatorHandle: string;
+  creatorName: string;
+  viewsFormatted: string;
+  uploadedAgo: string;
+  duration: string;
+  externalUrl: string;
+  thumbnailUrl: string;
+  roleLabel: BilingualText;
+}
+
 export interface ViralVideoSnapshot {
   title: string;
   platform: PlatformSource;
@@ -187,6 +202,7 @@ export interface MicroTrend {
   hashtags: string[];
   watchlistStatus: WatchlistStatus;
   viralVideo: ViralVideoSnapshot;
+  breakoutVideos?: BreakoutVideo[];
   recommendation: EditorialRecommendation;
   drivers: string[];
   limits: string[];

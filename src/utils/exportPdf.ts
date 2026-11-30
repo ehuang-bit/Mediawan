@@ -6,6 +6,7 @@ import {
   translateWatchlist,
 } from '../i18n';
 import { getVerdict, verdictLabel } from './verdict';
+import { getTrendBreakoutVideos } from '../data/breakoutVideos';
 
 /**
  * Normalizes punctuation outside Latin-1 so jsPDF Helvetica (WinAnsi)
@@ -388,11 +389,16 @@ export async function exportTrendPdf(
     vidTextY + 8.5
   );
 
+  const breakoutVids = getTrendBreakoutVideos(trend);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.4);
   doc.setTextColor(...ACCENT);
   doc.textWithLink(
-    cleanPdfText(isFr ? 'Ouvrir la vidéo source ->' : 'Open source video ->'),
+    cleanPdfText(
+      isFr
+        ? `Ouvrir la vidéo source (${breakoutVids.length} vidéos analysées) ->`
+        : `Open source video (${breakoutVids.length} breakout videos) ->`
+    ),
     margin + 3,
     vidTextY + 13.5,
     { url: trend.viralVideo.externalUrl }

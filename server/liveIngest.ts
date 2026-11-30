@@ -1,4 +1,4 @@
-import type { MicroTrend } from '../src/types';
+import type { BreakoutVideo, MicroTrend } from '../src/types';
 import { formatAgeLabel, formatCompactViews } from './scoringEngine';
 
 interface LiveYoutubeEntry {
@@ -177,27 +177,80 @@ export async function ingestLiveFeeds(currentTrends: MicroTrend[]): Promise<Live
     const channelIds = YOUTUBE_CHANNEL_BINDINGS[trend.id] ?? [];
     const candidateEntries = channelIds.flatMap((cid) => ytEntriesMap.get(cid) ?? []);
 
-    // Pick freshest high-impact upload inside recent feed entries
-    let bestVideo: LiveYoutubeEntry | undefined;
-    if (candidateEntries.length > 0) {
-      bestVideo = [...candidateEntries].sort((a, b) => {
-        const ageA = formatAgeLabel(a.published).daysAgo;
-        const ageB = formatAgeLabel(b.published).daysAgo;
-        // Prefer uploads <=21d old with highest view counts
-        const scoreA = (ageA <= 21 ? 10_000_000 : 0) + a.views;
-        const scoreB = (ageB <= 21 ? 10_000_000 : 0) + b.views;
-        return scoreB - scoreA;
-      })[0];
-    }
+    // Collect multiple breakout videos from live Atom feeds (sorted by <=21d freshness + views)
+    const rankedLiveEntries = [...candidateEntries].sort((a, b) => {
+      const ageA = formatAgeLabel(a.published).daysAgo;
+      const ageB = formatAgeLabel(b.published).daysAgo;
+      const scoreA = (ageA <= 21 ? 10_000_000 : 0) + a.views;
+      const scoreB = (ageB <= 21 ? 10_000_000 : 0) + b.views;
+      return scoreB - scoreA;
+    });
+    const bestVideo = rankedLiveEntries[0];
 
     const wiki = wikiMap.get(trend.id);
     if (!bestVideo && !wiki) {
       return trend;
     }
 
+    // Merge genuine non-promo live breakout uploads while keeping Flagship #1 + cross-creator breakout videos
+    const existingVideos: BreakoutVideo[] = trend.breakoutVideos ?? [];
+    let mergedBreakoutVideos: BreakoutVideo[] = existingVideos;
+    if (rankedLiveEntries.length > 0 && !trend.isPastTrend) {
+      const isPromoOrShort = (title: string) =>
+        /#|incoming|plush|merch|prints|animatez|memories|shorts|teaser/i.test(title);
+      const validLiveEntries = rankedLiveEntries.filter(
+        (e) => !isPromoOrShort(e.title) && e.views >= 150_000
+      );
+
+      if (validLiveEntries.length > 0) {
+        const seenIds = new Set<string>();
+        const collected: BreakoutVideo[] = [];
+
+        // Keep Flagship #1 first so the trend's core pilot/trigger stays anchored
+        if (existingVideos[0]) {
+          seenIds.add(existingVideos[0].youtubeId);
+          collected.push(existingVideos[0]);
+        }
+
+        // Insert up to 2 genuine live breakout videos from the feed
+        for (const entry of validLiveEntries.slice(0, 2)) {
+          if (seenIds.has(entry.videoId)) continue;
+          seenIds.add(entry.videoId);
+          const age = formatAgeLabel(entry.published);
+          collected.push({
+            id: `${trend.id}-live-${entry.videoId}`,
+            youtubeId: entry.videoId,
+            title: entry.title,
+            platform: 'YouTube',
+            creatorHandle: trend.viralVideo.creator.handle,
+            creatorName: entry.channelTitle || trend.viralVideo.creator.displayName,
+            viewsFormatted: formatCompactViews(entry.views),
+            uploadedAgo: age.uploadedAgo,
+            duration: 'HD',
+            externalUrl: `https://www.youtube.com/watch?v=${entry.videoId}`,
+            thumbnailUrl: `https://i.ytimg.com/vi/${entry.videoId}/hqdefault.jpg`,
+            roleLabel: { fr: 'Vidéo en percée (live)', en: 'Live breakout video' },
+          });
+        }
+
+        // Fill remaining slots (up to 4) with curated cross-creator reaction/analysis videos
+        for (const cur of existingVideos.slice(1)) {
+          if (collected.length >= 4) break;
+          if (seenIds.has(cur.youtubeId)) continue;
+          seenIds.add(cur.youtubeId);
+          collected.push(cur);
+        }
+
+        if (collected.length > 0) {
+          mergedBreakoutVideos = collected;
+        }
+      }
+    }
+
     const nextTrend: MicroTrend = {
       ...trend,
       viralVideo: { ...trend.viralVideo },
+      breakoutVideos: mergedBreakoutVideos,
       trajectory: trend.trajectory.map((pt) => ({ ...pt })),
       liveMeta: {
         source:
