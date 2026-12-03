@@ -180,8 +180,15 @@ export interface TeamVote {
   rationale: string;
 }
 
+/**
+ * What the trend actually is. A trend is never a single video: it is a way of making
+ * content, a genre, a precise universe (IP) or a person. Videos are only the evidence.
+ */
+export type TrendType = 'format' | 'genre' | 'universe' | 'talent';
+
 export interface MicroTrend {
   id: string;
+  trendType?: TrendType;
   title: string;
   hook: string;
   category: MediawanCategory;
@@ -222,6 +229,8 @@ export interface MicroTrend {
     fetchedAt: string;
     realViews?: number;
     wikiViews14d?: number;
+    /** Real Wikipedia page views, last 7 days vs the 7 days before (%) */
+    wikiGrowthPct?: number;
     realPublishedDate?: string;
   };
 }

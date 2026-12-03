@@ -268,12 +268,17 @@ function attachMediawanApi(middlewares: {
             Math.min(21, Math.round((nowMs - publishedDate.getTime()) / 86_400_000))
           );
 
+          // Real inputs only. One snapshot of one video gives no 7-day growth and no
+          // creator replication yet, and it is seen on a single platform: the formula
+          // therefore keeps it low ("too early") until other sources confirm it.
+          const viewsPerDay = viewCount / daysSince;
+          const anomalyX = Math.round(Math.min(20, viewsPerDay / 25_000) * 10) / 10; // vs 25K views/day reference
           const calc = computeBreakoutScore({
             daysSinceT0: daysSince,
-            velocity7d: 185 - idx * 14,
-            creatorCount7d: 26 - idx * 3,
-            anomalyX: 12.6 - idx * 1.1,
-            platformCount: 2,
+            velocity7d: 0,
+            creatorCount7d: 0,
+            anomalyX,
+            platformCount: 1,
           });
 
           const handle = `@${channel.toLowerCase().replace(/[^a-z0-9]+/g, '')}`;
@@ -292,12 +297,12 @@ function attachMediawanApi(middlewares: {
             daysSinceT0: daysSince,
             t0Date: publishedDate.toISOString().slice(0, 10),
             emergenceScore: calc.emergenceScore,
-            velocity7d: 185 - idx * 14,
+            velocity7d: 0,
             rankMovement: { type: 'new' },
             scoreBreakdown: calc.scoreBreakdown,
             maturity: calc.maturity,
-            certainty: 'To Confirm',
-            platforms: ['YouTube', 'Google Trends'],
+            certainty: 'High Uncertainty',
+            platforms: ['YouTube'],
             hashtags: (item.snippet?.tags ?? []).slice(0, 3),
             watchlistStatus: 'Not Tracked',
             liveMeta: {
@@ -327,7 +332,7 @@ function attachMediawanApi(middlewares: {
                 handle,
                 displayName: channel,
                 followers: 'Live channel',
-                anomalyRatio: `${(12.6 - idx * 1.1).toFixed(1)}x breakout`,
+                anomalyRatio: `${anomalyX.toFixed(1)}x views/day vs 25K reference`,
                 profileUrl: `https://www.youtube.com/watch?v=${item.id}`,
                 country: 'FR',
               },
