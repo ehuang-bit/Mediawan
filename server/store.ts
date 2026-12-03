@@ -24,7 +24,8 @@ export interface PersistedDatabase {
   trends: MicroTrend[];
 }
 
-const DB_VERSION = 11;
+// v12: scores are computed by the formula (OTG2); bumping reseeds existing local databases.
+const DB_VERSION = 12;
 const DB_DIR = path.resolve(process.cwd(), 'server', 'data');
 export const DB_FILE_PATH = path.join(DB_DIR, 'db.json');
 

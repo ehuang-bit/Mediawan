@@ -1,5 +1,6 @@
 import type { BreakoutVideo, MicroTrend } from '../src/types';
 import { formatAgeLabel, formatCompactViews } from './scoringEngine';
+import { scoreFromMeasures } from '../src/utils/scoring';
 
 interface LiveYoutubeEntry {
   videoId: string;
@@ -266,7 +267,7 @@ export async function ingestLiveFeeds(currentTrends: MicroTrend[]): Promise<Live
               realPublishedDate: bestVideo.published.slice(0, 10),
             }
           : {}),
-        ...(wiki ? { wikiViews14d: wiki.views14d } : {}),
+        ...(wiki ? { wikiViews14d: wiki.views14d, wikiGrowthPct: wiki.growthPct } : {}),
       },
     };
 
@@ -301,7 +302,8 @@ export async function ingestLiveFeeds(currentTrends: MicroTrend[]): Promise<Live
       };
     }
 
-    return nextTrend;
+    // The sync can change a measure (e.g. the start date): the score is recomputed with the same formula.
+    return nextTrend.isLiveApi ? nextTrend : scoreFromMeasures(nextTrend);
   });
 
   return {

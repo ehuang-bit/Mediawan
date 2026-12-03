@@ -237,32 +237,59 @@ export const GreenlightDrawer: React.FC<GreenlightDrawerProps> = ({
           titleText: 'text-danger',
         };
 
+  const isFrScore = lang === 'fr';
+  const anomalyShown = `${parseFloat(trend.scoreBreakdown.anomalyMultiplier) || 1}×`;
+  const growthShown = `${trend.velocity7d > 0 ? '+' : ''}${trend.velocity7d}${isFrScore ? ' ' : ''}%`;
+  const platformCount = trend.platforms.length;
   const pillars = [
     {
       label: c.hoverRemix,
       score: trend.scoreBreakdown.remixVelocity,
       max: 30,
       proof: `${trend.scoreBreakdown.remixes7d} ${c.remixesUnit}`,
+      how: isFrScore
+        ? `Calculé avec : ${growthShown} de mentions sur 7 j et ${trend.scoreBreakdown.remixes7d} reprises par des créateurs`
+        : `Computed from: ${growthShown} mentions over 7d and ${trend.scoreBreakdown.remixes7d} creator remixes`,
     },
     {
       label: c.hoverCross,
       score: trend.scoreBreakdown.crossPlatformJump,
       max: 25,
       proof: trend.scoreBreakdown.platformsCrossedDays,
+      how: isFrScore
+        ? `Calculé avec : présent sur ${platformCount} plateforme${platformCount > 1 ? 's' : ''} (maximum compté : 5)`
+        : `Computed from: seen on ${platformCount} platform${platformCount > 1 ? 's' : ''} (counted up to 5)`,
     },
     {
       label: c.hoverIntent,
       score: trend.scoreBreakdown.audienceIntent,
       max: 25,
       proof: `${trend.scoreBreakdown.saveShareRatio} save+share`,
+      how: isFrScore
+        ? `Calculé avec : ${anomalyShown} son niveau habituel et ${platformCount} plateformes`
+        : `Computed from: ${anomalyShown} its usual level and ${platformCount} platforms`,
     },
     {
       label: c.hoverLift,
       score: trend.scoreBreakdown.smallAccountLift,
       max: 20,
       proof: `${trend.scoreBreakdown.anomalyMultiplier} lift`,
+      how: isFrScore
+        ? `Calculé avec : ${anomalyShown} son niveau habituel`
+        : `Computed from: ${anomalyShown} its usual level`,
     },
   ];
+  const agePenaltyNote = trend.isPastTrend || trend.daysSinceT0 > 21
+    ? isFrScore
+      ? 'Plus de 21 jours : chaque critère compte à 55 % (la fenêtre est passée).'
+      : 'Over 21 days: each pillar counts at 55% (the window has passed).'
+    : trend.daysSinceT0 < 7
+    ? isFrScore
+      ? 'Moins de 7 jours : chaque critère compte à 85 % (trop récent pour être sûr).'
+      : 'Under 7 days: each pillar counts at 85% (too recent to be sure).'
+    : isFrScore
+    ? 'Entre 7 et 21 jours : les critères comptent à 100 %.'
+    : 'Between 7 and 21 days: pillars count in full.';
 
   const lifecyclePct = Math.min(100, Math.max(8, Math.round((trend.daysSinceT0 / 21) * 100)));
 
@@ -401,6 +428,50 @@ export const GreenlightDrawer: React.FC<GreenlightDrawerProps> = ({
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
+          {/* What is the trend? (OTG1 jury: "is the trend the video or a way of making it?") */}
+          {trend.trendType && (() => {
+            const fr = lang === 'fr';
+            const t = trend.trendType;
+            const label = {
+              format: fr ? 'Un format' : 'A format',
+              genre: fr ? 'Un genre' : 'A genre',
+              universe: fr ? 'Un univers (une IP)' : 'A universe (an IP)',
+              talent: fr ? 'Un talent' : 'A talent',
+            }[t];
+            const meaning = {
+              format: fr
+                ? 'Une manière de faire que d’autres créateurs reprennent, comme la « vidéo de chat ». Mediawan peut l’adapter ou la développer.'
+                : 'A way of making content that other creators copy, like the “cat video”. Mediawan can adapt or develop it.',
+              genre: fr
+                ? 'Un thème ou un genre qui gagne du public sur plusieurs œuvres. Mediawan peut acquérir ou développer dans ce genre.'
+                : 'A theme or genre gaining audience across several works. Mediawan can acquire or develop in this genre.',
+              universe: fr
+                ? 'Une œuvre précise, avec ses personnages et son monde. Mediawan peut en acquérir les droits.'
+                : 'A specific work, with its characters and world. Mediawan can acquire the rights.',
+              talent: fr
+                ? 'Une personne ou un collectif qui crée ces contenus. Mediawan peut l’approcher.'
+                : 'A person or collective making this content. Mediawan can approach them.',
+            }[t];
+            return (
+              <section className="p-4 rounded-[14px] bg-soft border border-line space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[12px] font-semibold text-ink-2">
+                    {fr ? 'Quelle est la tendance ?' : 'What is the trend?'}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-pop text-on-pop text-[11.5px] font-semibold">
+                    {label}
+                  </span>
+                </div>
+                <p className="text-[12.5px] text-ink leading-snug">{meaning}</p>
+                <p className="text-[11.5px] text-ink-2 leading-snug">
+                  {fr
+                    ? 'La tendance n’est jamais une vidéo seule : les vidéos de la fiche en sont les preuves.'
+                    : 'The trend is never a single video: the videos in this sheet are the evidence.'}
+                </p>
+              </section>
+            );
+          })()}
+
           {/* Verdict: is it becoming a trend? */}
           {(() => {
             const v = getVerdict(trend, lang);
@@ -537,9 +608,39 @@ export const GreenlightDrawer: React.FC<GreenlightDrawerProps> = ({
                       <div className="font-mono text-[11px] text-ink-2">
                         {p.proof}
                       </div>
+                      <div className="text-[11px] text-ink-3 leading-snug">
+                        {p.how}
+                      </div>
                     </div>
                   );
                 })}
+              </div>
+
+              <div className="p-3 rounded-[10px] bg-soft border border-line space-y-1 text-[11.5px] leading-snug">
+                <div className="font-semibold text-ink">
+                  {isFrScore ? 'Comment le score est calculé' : 'How the score is computed'}
+                </div>
+                <div className="font-mono text-ink tabular-nums">
+                  {trend.scoreBreakdown.remixVelocity} + {trend.scoreBreakdown.crossPlatformJump} + {trend.scoreBreakdown.audienceIntent} + {trend.scoreBreakdown.smallAccountLift} = {trend.emergenceScore}/100
+                </div>
+                <div className="text-ink-2">
+                  {isFrScore
+                    ? 'Même formule pour chaque signal, appliquée automatiquement aux mesures. Aucun score n’est saisi à la main.'
+                    : 'One formula for every signal, applied automatically to the measures. No score is typed by hand.'}
+                </div>
+                <div className="text-ink-2">{agePenaltyNote}</div>
+                {trend.liveMeta?.wikiGrowthPct !== undefined && trend.liveMeta.wikiViews14d ? (
+                  <div className="pt-1 text-ink">
+                    {isFrScore ? 'Vérification en direct (Wikipédia) : ' : 'Live check (Wikipedia): '}
+                    <span className="font-mono font-semibold tabular-nums">
+                      {trend.liveMeta.wikiGrowthPct > 0 ? '+' : ''}
+                      {trend.liveMeta.wikiGrowthPct} %
+                    </span>
+                    {isFrScore
+                      ? ` de vues cette semaine par rapport à la précédente (${Math.round(trend.liveMeta.wikiViews14d / 1000)} K vues sur 14 j).`
+                      : ` page views this week vs the week before (${Math.round(trend.liveMeta.wikiViews14d / 1000)}K views over 14d).`}
+                  </div>
+                ) : null}
               </div>
 
               {!trend.isPastTrend ? (

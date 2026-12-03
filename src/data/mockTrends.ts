@@ -1,5 +1,27 @@
-import { MicroTrend } from '../types';
+import { MicroTrend, TrendType } from '../types';
 import { BREAKOUT_VIDEOS_BY_TREND } from './breakoutVideos';
+import { scoreFromMeasures } from '../utils/scoring';
+
+/** What each signal is: a format, a genre, a universe (IP) or a talent. */
+const TREND_TYPES: Record<string, TrendType> = {
+  'mw-sig-01': 'format', // creator-made 2D pilots released on YouTube
+  'mw-sig-02': 'talent',
+  'mw-sig-03': 'talent', // a new generation of 2D animation graduates
+  'mw-sig-04': 'genre', // LitRPG / progression fantasy
+  'mw-sig-05': 'format', // 3D-reconstructed investigations
+  'mw-sig-06': 'format', // long cinema-grade video essays
+  'mw-sig-07': 'format',
+  'mw-sig-08': 'format',
+  'mw-sig-09': 'genre', // cozy fantasy, literary weird horror
+  'mw-sig-10': 'talent',
+  'mw-sig-11': 'universe',
+  'mw-past-01': 'universe',
+  'mw-past-02': 'universe',
+  'mw-past-03': 'universe',
+  'mw-past-04': 'universe',
+  'mw-past-05': 'universe',
+  'mw-past-06': 'universe',
+};
 
 const SEED_TRENDS: MicroTrend[] = [
   // =========================================================================
@@ -1701,6 +1723,8 @@ export const INITIAL_MICRO_TRENDS: MicroTrend[] = SEED_TRENDS.map((t) => {
     WIKIPEDIA_TRACKED.has(t.id) && !t.platforms.includes('Wikipedia')
       ? { ...t, platforms: [...t.platforms, 'Wikipedia' as const] }
       : t;
+  // The score is never typed by hand: it is computed from the measures of the snapshot.
+  const scored = scoreFromMeasures({ ...withWiki, trendType: TREND_TYPES[t.id] });
   const breakoutVideos = BREAKOUT_VIDEOS_BY_TREND[t.id];
-  return breakoutVideos ? { ...withWiki, breakoutVideos } : withWiki;
+  return breakoutVideos ? { ...scored, breakoutVideos } : scored;
 });
